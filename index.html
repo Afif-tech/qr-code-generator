@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>URL to QR Code Generator</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gradient-to-br from-purple-500 via-pink-500 to-red-500 min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-8 max-w-md w-full">
+        <div class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800 mb-2">QR Code Generator</h1>
+            <p class="text-gray-600">Convert any URL to a QR code instantly</p>
+        </div>
+
+        <div class="space-y-6">
+            <!-- Input Section -->
+            <div>
+                <label for="urlInput" class="block text-sm font-medium text-gray-700 mb-2">Enter URL</label>
+                <input 
+                    type="url" 
+                    id="urlInput" 
+                    placeholder="https://example.com"
+                    class="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent outline-none transition"
+                />
+            </div>
+
+            <button 
+                id="generateBtn"
+                class="w-full bg-gradient-to-r from-purple-600 to-pink-600 text-white font-semibold py-3 rounded-lg hover:from-purple-700 hover:to-pink-700 transition transform hover:scale-105 active:scale-95"
+            >
+                Generate QR Code
+            </button>
+
+            <!-- QR Code Display Section -->
+            <div id="qrSection" class="hidden">
+                <div class="bg-gray-50 rounded-lg p-6 text-center">
+                    <div id="qrcode" class="flex justify-center mb-4"></div>
+                    
+                    <div class="space-y-3">
+                        <button 
+                            id="downloadBtn"
+                            class="w-full bg-green-600 text-white font-semibold py-2 rounded-lg hover:bg-green-700 transition"
+                        >
+                            Download QR Code
+                        </button>
+                        
+                        <div id="timer" class="text-sm text-gray-600 font-medium">
+                            Time remaining: <span id="timeLeft" class="text-purple-600 font-bold">3:00</span>
+                        </div>
+                        
+                        <p class="text-xs text-gray-500">QR code will disappear after 3 minutes</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Success Message -->
+            <div id="successMsg" class="hidden bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded-lg text-sm">
+                QR Code generated successfully!
+            </div>
+
+            <!-- Error Message -->
+            <div id="errorMsg" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg text-sm">
+                Please enter a valid URL
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let qrCodeInstance = null;
+        let countdownInterval = null;
+        let timeoutId = null;
+
+        const urlInput = document.getElementById('urlInput');
+        const generateBtn = document.getElementById('generateBtn');
+        const downloadBtn = document.getElementById('downloadBtn');
+        const qrSection = document.getElementById('qrSection');
+        const qrCodeDiv = document.getElementById('qrcode');
+        const successMsg = document.getElementById('successMsg');
+        const errorMsg = document.getElementById('errorMsg');
+        const timeLeftSpan = document.getElementById('timeLeft');
+
+        function isValidUrl(string) {
+            try {
+                const url = new URL(string);
+                return url.protocol === 'http:' || url.protocol === 'https:';
+            } catch (_) {
+                return false;
+            }
+        }
+
+        function clearQRCode() {
+            qrCodeDiv.innerHTML = '';
+            qrSection.classList.add('hidden');
+            qrCodeInstance = null;
+            
+            if (countdownInterval) {
+                clearInterval(countdownInterval);
+                countdownInterval = null;
+            }
+            
+            if (timeoutId) {
+                clearTimeout(timeoutId);
+                timeoutId = null;
+            }
+        }
+
+        function startCountdown() {
+            let timeRemaining = 180; // 3 minutes in seconds
+            
+            countdownInterval = setInterval(() => {
+                timeRemaining--;
+                const minutes = Math.floor(timeRemaining / 60);
+                const seconds = timeRemaining % 60;
+                timeLeftSpan.textContent = `${minutes}:${seconds.toString().padStart(2, '0')}`;
+                
+                if (timeRemaining <= 0) {
+                    clearInterval(countdownInterval);
+                }
+            }, 1000);
+            
+            // Auto-delete after 3 minutes
+            timeoutId = setTimeout(() => {
+                clearQRCode();
+                showMessage('QR code has expired', 'error');
+            }, 180000);
+        }
+
+        function showMessage(message, type) {
+            errorMsg.classList.add('hidden');
+            successMsg.classList.add('hidden');
+            
+            if (type === 'success') {
+                successMsg.textContent = message;
+                successMsg.classList.remove('hidden');
+                setTimeout(() => successMsg.classList.add('hidden'), 3000);
+            } else {
+                errorMsg.textContent = message;
+                errorMsg.classList.remove('hidden');
+                setTimeout(() => errorMsg.classList.add('hidden'), 3000);
+            }
+        }
+
+        generateBtn.addEventListener('click', () => {
+            const url = urlInput.value.trim();
+            
+            if (!url) {
+                showMessage('Please enter a URL', 'error');
+                return;
+            }
+            
+            if (!isValidUrl(url)) {
+                showMessage('Please enter a valid URL (must start with http:// or https://)', 'error');
+                return;
+            }
+            
+            // Clear previous QR code if exists
+            clearQRCode();
+            
+            // Generate new QR code
+            qrCodeInstance = new QRCode(qrCodeDiv, {
+                text: url,
+                width: 200,
+                height: 200,
+                colorDark: '#000000',
+                colorLight: '#ffffff',
+                correctLevel: QRCode.CorrectLevel.H
+            });
+            
+            qrSection.classList.remove('hidden');
+            showMessage('QR Code generated successfully!', 'success');
+            startCountdown();
+        });
+
+        downloadBtn.addEventListener('click', () => {
+            const canvas = qrCodeDiv.querySelector('canvas');
+            if (canvas) {
+                const url = canvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                link.download = 'qrcode.png';
+                link.href = url;
+                link.click();
+                showMessage('QR Code downloaded!', 'success');
+            }
+        });
+
+        // Allow Enter key to generate
+        urlInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                generateBtn.click();
+            }
+        });
+    </script>
+</body>
+</html>
